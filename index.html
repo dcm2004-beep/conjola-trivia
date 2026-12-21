@@ -564,6 +564,7 @@ function initApp() {
     getSortedRoundKeys().forEach((rk) => {
       const r = roundsMap[rk];
       if (!r || !r.revealed) return;
+      if (typeof r.revealed.lat !== "number" || typeof r.revealed.lng !== "number") return;
       const rg = guessesMap[rk] || {};
       Object.keys(rg).forEach((pid) => {
         if (!totals[pid]) totals[pid] = { pid, name: rg[pid].name || "Player", pts: 0, played: 0 };
@@ -598,26 +599,41 @@ function initApp() {
     return crypto.subtle.importKey("raw", hash, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
   }
 
+  // Coordinates are stored as either "P:<btoa(json)>" (plain fallback, e.g. when
+  // served over http where crypto.subtle is unavailable) or as base64 AES-GCM.
+  // The "P:" prefix makes the format self-describing so decrypt never guesses.
   async function encryptCoords(lat, lng, pin) {
-    if (!window.crypto || !crypto.subtle) return btoa(JSON.stringify({ lat, lng }));
-    const key = await deriveKey(pin);
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const data = new TextEncoder().encode(JSON.stringify({ lat, lng }));
-    const buf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);
-    const combined = new Uint8Array(iv.length + buf.byteLength);
-    combined.set(iv, 0);
-    combined.set(new Uint8Array(buf), iv.length);
-    return btoa(String.fromCharCode(...combined));
+    const json = JSON.stringify({ lat, lng });
+    if (!window.crypto || !crypto.subtle) return "P:" + btoa(json);
+    try {
+      const key = await deriveKey(pin);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const data = new TextEncoder().encode(json);
+      const buf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);
+      const combined = new Uint8Array(iv.length + buf.byteLength);
+      combined.set(iv, 0);
+      combined.set(new Uint8Array(buf), iv.length);
+      return btoa(String.fromCharCode(...combined));
+    } catch (_) {
+      return "P:" + btoa(json);
+    }
   }
 
   async function decryptCoords(b64, pin) {
+    if (typeof b64 !== "string" || !b64) throw new Error("No stored coordinates");
+    if (b64.startsWith("P:")) return JSON.parse(atob(b64.slice(2)));
     if (!window.crypto || !crypto.subtle) return JSON.parse(atob(b64));
-    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-    const iv = bytes.slice(0, 12);
-    const data = bytes.slice(12);
-    const key = await deriveKey(pin);
-    const dec = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
-    return JSON.parse(new TextDecoder().decode(dec));
+    try {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const iv = bytes.slice(0, 12);
+      const data = bytes.slice(12);
+      const key = await deriveKey(pin);
+      const dec = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, data);
+      return JSON.parse(new TextDecoder().decode(dec));
+    } catch (_) {
+      // Legacy data written by the old un-prefixed btoa fallback
+      return JSON.parse(atob(b64));
+    }
   }
 
   function drawRevealMap(mapObj, layerGrp, round, roundRows, highlightPid) {
@@ -1004,7 +1020,12 @@ function initApp() {
     async function openAdjustModal(rk) {
       pinAdjustTargetKey = rk;
       const r = roundsMap[rk];
-      const coords = await decryptCoords(r.secretCoords, HOST_PIN);
+      let coords = null;
+      try { coords = await decryptCoords(r.secretCoords, HOST_PIN); } catch (_) {}
+      // Guard against corrupt/legacy data (e.g. {"lat":null,"lng":null}) so the
+      // modal always opens with a usable pin instead of crashing Leaflet.
+      const valid = coords && typeof coords.lat === "number" && typeof coords.lng === "number" && !Number.isNaN(coords.lat) && !Number.isNaN(coords.lng);
+      if (!valid) coords = { lat: LAKE_CONJOLA[0], lng: LAKE_CONJOLA[1] };
       $("pinAdjustTitle").textContent = `Location: ${r.title}`;
       $("pinAdjustModal").classList.remove("hidden");
 
@@ -1070,9 +1091,24 @@ function initApp() {
       const keys = getSortedRoundKeys();
       const rk = keys[gameState.activeRoundIndex];
       if (!rk) return;
-      const coords = await decryptCoords(roundsMap[rk].secretCoords, HOST_PIN);
-      await db.ref(`rounds/${rk}/revealed`).set(coords);
-      await db.ref("game/status").set("reveal");
+      const round = roundsMap[rk];
+      if (!round || !round.secretCoords) {
+        alert("This round has no stored location. Set the pin via 📍 Pin first.");
+        return;
+      }
+      try {
+        const coords = await decryptCoords(round.secretCoords, HOST_PIN);
+        if (!coords || typeof coords.lat !== "number" || typeof coords.lng !== "number") {
+          throw new Error("Decoded coordinates are invalid");
+        }
+        // Write revealed data FIRST, only then flip status, so players never
+        // land on a results screen with missing data.
+        await db.ref(`rounds/${rk}/revealed`).set(coords);
+        await db.ref("game/status").set("reveal");
+      } catch (err) {
+        console.error("Reveal failed:", err);
+        alert("Reveal failed: " + err.message + "\nRe-set the photo location via 📍 Pin, then reveal again.");
+      }
     }
 
     async function hostResetGame() {
