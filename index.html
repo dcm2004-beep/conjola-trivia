@@ -5,17 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Lake Conjola Photo Hunt Trivia</title>
 
-  <!-- Leaflet Maps -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-  <!-- EXIF GPS Reader (for OnePlus 13 JPEGs) -->
   <script src="https://cdn.jsdelivr.net/npm/exifr/dist/lite.umd.js"></script>
-
-  <!-- QR Code Generator (for Host Screen) -->
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-
-  <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
@@ -41,7 +34,7 @@
       min-height: 100vh;
     }
     .hidden { display: none !important; }
-    .container { max-width: 960px; margin: 0 auto; padding: 12px; }
+    .container { max-width: 980px; margin: 0 auto; padding: 12px; }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -54,8 +47,8 @@
     button {
       border: none;
       border-radius: 10px;
-      padding: 12px 16px;
-      font-size: 15px;
+      padding: 11px 15px;
+      font-size: 14px;
       font-weight: 700;
       cursor: pointer;
       color: #0f172a;
@@ -63,13 +56,13 @@
       transition: opacity 0.15s, transform 0.05s;
     }
     button:active { transform: scale(0.98); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
     .btn-green { background: var(--green); color: #052e16; }
     .btn-amber { background: var(--amber); color: #451a03; }
     .btn-red { background: var(--red); color: #fff; }
     .btn-ghost { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
-    .btn-sm { padding: 7px 11px; font-size: 13px; border-radius: 8px; }
-    input[type="text"], input[type="password"], input[type="number"] {
+    .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 8px; }
+    input[type="text"], input[type="password"] {
       width: 100%;
       padding: 12px;
       border-radius: 10px;
@@ -79,32 +72,32 @@
       font-size: 16px;
       margin-bottom: 10px;
     }
-    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 11px;
+      padding: 5px 10px;
       border-radius: 999px;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
       background: var(--card2);
       border: 1px solid var(--border);
     }
-    .timer-pill { font-size: 16px; font-variant-numeric: tabular-nums; }
+    .timer-pill { font-size: 15px; font-variant-numeric: tabular-nums; }
     .timer-warn { background: #78350f; border-color: var(--amber); color: #fde68a; }
     .timer-crit { background: #7f1d1d; border-color: var(--red); color: #fecaca; animation: pulse 0.8s infinite; }
     @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.65} }
 
     .map-wrap { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
-    .map-box { width: 100%; height: 48vh; min-height: 290px; background: #0b1220; }
+    .map-box { width: 100%; height: 46vh; min-height: 300px; background: #0b1220; }
     .map-layer-btn {
       position: absolute;
       top: 10px;
       right: 10px;
       z-index: 500;
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       color: #fff;
       border: 1px solid #475569;
       padding: 7px 11px;
@@ -122,11 +115,10 @@
     }
     .photo-hint { font-size: 12px; color: var(--muted); text-align: center; margin-top: 4px; }
 
-    /* Fullscreen Photo Modal */
     .modal {
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.94);
+      background: rgba(2, 6, 23, 0.92);
       z-index: 2000;
       display: flex;
       flex-direction: column;
@@ -141,7 +133,7 @@
       border-radius: 14px;
       padding: 16px;
       width: 100%;
-      max-width: 650px;
+      max-width: 680px;
     }
 
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -151,12 +143,13 @@
     .round-item {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       padding: 10px;
       border: 1px solid var(--border);
       border-radius: 10px;
       margin-bottom: 8px;
       background: var(--bg);
+      flex-wrap: wrap;
     }
     .round-item img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; }
     .qr-box { background: #fff; padding: 10px; border-radius: 10px; display: inline-block; }
@@ -171,29 +164,28 @@
     .status-expired { background: rgba(245, 158, 11, 0.15); border: 1px solid var(--amber); color: #fde68a; }
     .custom-pin {
       width: 24px; height: 24px; border-radius: 50%; border: 3px solid #fff;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.7);
     }
     .target-star {
       width: 30px; height: 30px; border-radius: 50%;
-      background: #22c55e; border: 3px solid #fff;
+      background: #22c55e; border: 3px solid #fff; color: #fff;
       display: flex; align-items: center; justify-content: center;
-      font-size: 16px; box-shadow: 0 0 14px rgba(34, 197, 94, 0.9);
+      font-size: 16px; box-shadow: 0 0 14px rgba(34, 197, 94, 0.95);
     }
   </style>
 </head>
 <body>
 
 <div class="container">
-  <!-- Config Warning -->
   <div id="configWarning" class="card hidden" style="border-color: var(--red);">
     <h2>Firebase Config Needed</h2>
-    <p>Open <code>index.html</code> and paste your <code>firebaseConfig</code> object from Firebase Console into <code>FIREBASE_CONFIG</code>.</p>
+    <p>Open <code>index.html</code> and paste your <code>firebaseConfig</code> object into <code>FIREBASE_CONFIG</code>.</p>
   </div>
 
   <!-- ================= PLAYER JOIN ================= -->
   <div id="joinView" class="card hidden">
     <h1>📍 Lake Conjola Photo Hunt</h1>
-    <p>Guess where each photo was taken around Lake Conjola. You get <strong>1 guess</strong> and <strong>60 seconds</strong> per round—closest pin wins!</p>
+    <p>Guess where each photo was taken around Lake Conjola. <strong>1 guess</strong> and <strong>60 seconds</strong> per round—closest pin wins!</p>
     <input id="playerNameInput" type="text" maxlength="24" placeholder="Enter your Name or Team Name" />
     <button id="joinBtn" style="width:100%;">Join Trivia Night</button>
     <div style="margin-top:14px; text-align:right;">
@@ -204,22 +196,25 @@
   <!-- ================= PLAYER VIEW ================= -->
   <div id="playerView" class="hidden">
     <div class="between" style="margin-bottom:10px;">
-      <span class="badge">👤 <span id="playerNameLabel"></span></span>
-      <span id="playerRoundBadge" class="badge">Waiting</span>
-      <span id="playerTimerBadge" class="badge timer-pill hidden">⏱ 60s</span>
+      <div class="row">
+        <span class="badge">👤 <span id="playerNameLabel"></span></span>
+        <button id="changeNameBtn" class="btn-ghost btn-sm" title="Change player name">✎ Name</button>
+      </div>
+      <div class="row">
+        <span id="playerRoundBadge" class="badge">Lobby</span>
+        <span id="playerTimerBadge" class="badge timer-pill hidden">⏱ 60s</span>
+      </div>
     </div>
 
-    <!-- Lobby Wait -->
     <div id="playerLobby" class="card" style="text-align:center; padding:32px 16px;">
       <h2>Get Ready!</h2>
-      <p>Waiting for the host to launch the next photo round...</p>
+      <p>Waiting for the host to start the next photo round...</p>
     </div>
 
-    <!-- Active Guessing -->
     <div id="playerPlay" class="hidden">
       <div class="card" style="padding:10px;">
         <img id="playerClueImg" class="clue-thumb" alt="Clue photo" />
-        <div class="photo-hint">Tap photo to zoom full-screen • Tap map to drop/move your pin</div>
+        <div class="photo-hint">Tap photo to zoom • Tap or drag on map to adjust your pin</div>
       </div>
 
       <div class="map-wrap">
@@ -239,7 +234,6 @@
       </div>
     </div>
 
-    <!-- Reveal View -->
     <div id="playerReveal" class="hidden">
       <div class="card">
         <div class="between">
@@ -268,6 +262,10 @@
         </table>
       </div>
     </div>
+
+    <div style="text-align:right; margin-top:8px;">
+      <a href="?host=1" style="color:var(--muted); font-size:12px;">Switch to Host →</a>
+    </div>
   </div>
 
   <!-- ================= HOST PIN GATE ================= -->
@@ -276,7 +274,7 @@
     <p>Enter your Host PIN to manage photos, start 60s rounds, and reveal answers.</p>
     <input id="hostPinInput" type="password" placeholder="Host PIN" />
     <button id="hostLoginBtn" style="width:100%;">Unlock Host Controls</button>
-    <div style="margin-top:12px;"><a href="?" style="color:var(--accent); font-size:13px;">← Switch to Player View</a></div>
+    <div style="margin-top:12px;"><a href="?" style="color:var(--accent); font-size:13px;">← Back to Player View</a></div>
   </div>
 
   <!-- ================= HOST VIEW ================= -->
@@ -288,18 +286,18 @@
           <p style="margin:0; font-size:13px;">Lake Conjola Photo Hunt • 60s rounds • 1 guess</p>
         </div>
         <div class="row">
+          <a href="?" class="btn-ghost btn-sm" style="text-decoration:none; padding:7px 11px; border-radius:8px; font-weight:700; font-size:12px;">← Player View</a>
           <button id="toggleSetupBtn" class="btn-ghost btn-sm">📷 Hide/Show Setup</button>
           <button id="resetGameBtn" class="btn-red btn-sm">🗑 Reset Scores</button>
         </div>
       </div>
     </div>
 
-    <!-- Setup & Photo Upload -->
     <div id="hostSetupCard" class="card">
       <div class="between" style="align-items:flex-start;">
         <div style="flex:1; min-width:260px;">
           <h3>1. Add Photos (OnePlus 13 EXIF Auto-GPS)</h3>
-          <p style="font-size:13px;">Select JPG photos from your phone or PC. Coordinates are read automatically and kept encrypted until you click Reveal.</p>
+          <p style="font-size:13px;">Select JPG photos from your phone or PC. On Android, choose from <strong>Files / My Files</strong> (not Google Photos) so GPS isn't stripped.</p>
           <input id="photoUploadInput" type="file" accept="image/*" multiple style="margin-bottom:10px;" />
           <div id="uploadStatus" style="font-size:13px; color:var(--accent); margin-bottom:10px;"></div>
         </div>
@@ -313,7 +311,6 @@
       <div id="hostRoundsList"><p>No photos added yet.</p></div>
     </div>
 
-    <!-- Live Control Panel -->
     <div class="card">
       <div class="between">
         <div>
@@ -325,11 +322,16 @@
           </div>
         </div>
         <div class="row">
+          <button id="hostPrevBtn" class="btn-ghost btn-sm" disabled>⏮ Prev</button>
+          <button id="hostLobbyBtn" class="btn-ghost btn-sm" disabled>⏹ Back to Lobby</button>
           <button id="hostStartBtn" class="btn-green" disabled>▶ Start 60s Round</button>
           <button id="hostRevealBtn" class="btn-amber" disabled>👁 Reveal Answer</button>
-          <button id="hostNextBtn" class="btn-ghost" disabled>⏭ Next Round</button>
+          <button id="hostNextBtn" class="btn-ghost btn-sm" disabled>⏭ Next</button>
         </div>
       </div>
+
+      <!-- Live player status pills -->
+      <div id="hostPlayersLiveList" class="row" style="margin-top:10px;"></div>
 
       <div id="hostBigScreenWrap" class="hidden" style="margin-top:14px;">
         <div class="row" style="align-items:stretch;">
@@ -343,7 +345,7 @@
         </div>
 
         <div id="hostTablesWrap" class="hidden" style="margin-top:14px;">
-          <h3>🏁 Round Standings</h3>
+          <h3>🏁 Round Standings (Closest Wins)</h3>
           <table>
             <thead><tr><th>#</th><th>Player</th><th>Distance</th><th>Pts</th></tr></thead>
             <tbody id="hostRoundResultsBody"></tbody>
@@ -368,18 +370,21 @@
 <!-- Host Pin Adjust Modal -->
 <div id="pinAdjustModal" class="modal hidden">
   <div class="modal-card">
-    <div class="between">
+    <div class="between" style="margin-bottom:6px;">
       <h3 id="pinAdjustTitle">Set / Verify Photo Location</h3>
-      <button id="closePinModalBtn" class="btn-ghost btn-sm">Cancel</button>
+      <div class="row">
+        <button id="centerPinModalBtn" class="btn-ghost btn-sm" type="button">🎯 Center on Pin</button>
+        <button id="closePinModalBtn" class="btn-ghost btn-sm" type="button">Cancel</button>
+      </div>
     </div>
-    <p style="font-size:13px;">Tap the map to set or fine-tune the exact location for this photo.</p>
+    <p style="font-size:13px;">Tap anywhere or drag the green pin to adjust the target location.</p>
     <div class="map-wrap">
-      <div id="pinAdjustMap" class="map-box" style="height:340px;"></div>
+      <div id="pinAdjustMap" class="map-box" style="height:350px;"></div>
       <button id="pinAdjustLayerBtn" class="map-layer-btn" type="button">🛰 Satellite</button>
     </div>
     <div class="between" style="margin-top:10px;">
-      <span id="pinAdjustCoords" style="font-size:12px; color:var(--muted);"></span>
-      <button id="savePinModalBtn" class="btn-green">Save Location</button>
+      <span id="pinAdjustCoords" style="font-size:13px; color:var(--accent); font-weight:600;"></span>
+      <button id="savePinModalBtn" class="btn-green" type="button">Save Location</button>
     </div>
   </div>
 </div>
@@ -398,7 +403,7 @@ const FIREBASE_CONFIG = {
   appId: "1:46103971157:web:29ae1fc238310683349bdc"
 };
 
-const HOST_PIN = "2026"; // Change this before uploading to GitHub
+const HOST_PIN = "2026";
 const LAKE_CONJOLA = [-35.269389, 150.497861]; // 35°16'09.8"S 150°29'52.3"E
 const DEFAULT_ZOOM = 13;
 const ROUND_SECONDS = 60;
@@ -407,11 +412,18 @@ const ROUND_SECONDS = 60;
 const isHostMode = new URLSearchParams(location.search).get("host") === "1";
 const $ = (id) => document.getElementById(id);
 
-if (!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("PASTE_")) {
+try {
+  if (typeof FIREBASE_CONFIG === "undefined" || !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("PASTE_")) {
+    $("configWarning").classList.remove("hidden");
+  } else if (!FIREBASE_CONFIG.databaseURL || FIREBASE_CONFIG.databaseURL.startsWith("PASTE_")) {
+    throw new Error("Missing databaseURL in FIREBASE_CONFIG. Copy it from Firebase Console → Realtime Database → Data.");
+  } else {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    initApp();
+  }
+} catch (err) {
   $("configWarning").classList.remove("hidden");
-} else {
-  firebase.initializeApp(FIREBASE_CONFIG);
-  initApp();
+  $("configWarning").innerHTML = `<h2>Startup Error</h2><p style="color:#fca5a5;">${err.message}</p>`;
 }
 
 function initApp() {
@@ -420,14 +432,15 @@ function initApp() {
   db.ref(".info/serverTimeOffset").on("value", (s) => { serverOffset = s.val() || 0; });
   const nowSynced = () => Date.now() + serverOffset;
 
-  // Global Game State Cache
   let gameState = { status: "lobby", activeRoundIndex: 0, roundEndsAt: 0 };
   let roundsMap = {};
   let playersMap = {};
   let guessesMap = {};
 
-  // ---- Map Tile Helpers ----
-  function makeTileLayers() {
+  // ---- Safe Lazy Leaflet Map Builder (prevents 0x0 hidden-container glitches) ----
+  function createLazyMap(elementId, layerBtnId, center, zoom) {
+    const el = $(elementId);
+    const map = L.map(elementId).setView(center, zoom);
     const street = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "© OpenStreetMap"
@@ -436,29 +449,29 @@ function initApp() {
       maxZoom: 19,
       attribution: "© Esri"
     });
-    return { street, sat };
-  }
-
-  function attachLayerToggle(map, btnEl) {
-    const layers = makeTileLayers();
     let mode = "street";
-    layers.street.addTo(map);
-    btnEl.onclick = () => {
+    street.addTo(map);
+
+    $(layerBtnId).onclick = () => {
       if (mode === "street") {
-        map.removeLayer(layers.street);
-        layers.sat.addTo(map);
+        map.removeLayer(street);
+        sat.addTo(map);
         mode = "sat";
-        btnEl.textContent = "🗺 Street";
+        $(layerBtnId).textContent = "🗺 Street";
       } else {
-        map.removeLayer(layers.sat);
-        layers.street.addTo(map);
+        map.removeLayer(sat);
+        street.addTo(map);
         mode = "street";
-        btnEl.textContent = "🛰 Satellite";
+        $(layerBtnId).textContent = "🛰 Satellite";
       }
     };
+
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => map.invalidateSize({ animate: false })).observe(el);
+    }
+    return map;
   }
 
-  // ---- Photo Zoom Modal ----
   function openZoomModal(src) {
     $("photoModalImg").src = src;
     $("photoModal").classList.remove("hidden");
@@ -466,7 +479,6 @@ function initApp() {
   $("closePhotoModalBtn").onclick = () => $("photoModal").classList.add("hidden");
   $("photoModal").onclick = (e) => { if (e.target === $("photoModal")) $("photoModal").classList.add("hidden"); };
 
-  // ---- Math & Scoring Helpers ----
   function haversineMeters(lat1, lon1, lat2, lon2) {
     const R = 6371000;
     const toRad = (d) => (d * Math.PI) / 180;
@@ -491,18 +503,46 @@ function initApp() {
     return Object.keys(roundsMap).sort((a, b) => (roundsMap[a].order || 0) - (roundsMap[b].order || 0));
   }
 
+  function esc(str) {
+    return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  // Merge playersMap + guessesMap so no player ever disappears after a reset
+  function getCombinedPlayers(roundKey) {
+    const combined = {};
+    Object.keys(playersMap).forEach((pid) => {
+      combined[pid] = { pid, name: playersMap[pid].name || "Player" };
+    });
+    Object.keys(guessesMap).forEach((rk) => {
+      const rg = guessesMap[rk] || {};
+      Object.keys(rg).forEach((pid) => {
+        if (!combined[pid]) {
+          combined[pid] = { pid, name: rg[pid].name || "Player" };
+        }
+      });
+    });
+    if (roundKey && guessesMap[roundKey]) {
+      Object.keys(guessesMap[roundKey]).forEach((pid) => {
+        if (!combined[pid]) {
+          combined[pid] = { pid, name: guessesMap[roundKey][pid].name || "Player" };
+        }
+      });
+    }
+    return combined;
+  }
+
   function computeResults(roundKey) {
     const round = roundsMap[roundKey];
     if (!round || !round.revealed) return { roundRows: [], overallRows: [] };
     const ans = round.revealed;
     const rGuesses = guessesMap[roundKey] || {};
+    const allPlayers = getCombinedPlayers(roundKey);
 
-    const roundRows = Object.keys(playersMap).map((pid) => {
-      const p = playersMap[pid];
-      const g = rGuesses[pid];
+    const roundRows = Object.values(allPlayers).map((p) => {
+      const g = rGuesses[p.pid];
       const dist = g ? haversineMeters(ans.lat, ans.lng, g.lat, g.lng) : null;
       return {
-        pid,
+        pid: p.pid,
         name: p.name,
         lat: g ? g.lat : null,
         lng: g ? g.lng : null,
@@ -516,17 +556,17 @@ function initApp() {
       return a.dist - b.dist;
     });
 
-    // Overall standings across all revealed rounds
     const totals = {};
-    Object.keys(playersMap).forEach((pid) => {
-      totals[pid] = { pid, name: playersMap[pid].name, pts: 0, played: 0 };
+    Object.values(allPlayers).forEach((p) => {
+      totals[p.pid] = { pid: p.pid, name: p.name, pts: 0, played: 0 };
     });
+
     getSortedRoundKeys().forEach((rk) => {
       const r = roundsMap[rk];
       if (!r || !r.revealed) return;
       const rg = guessesMap[rk] || {};
       Object.keys(rg).forEach((pid) => {
-        if (!totals[pid]) return;
+        if (!totals[pid]) totals[pid] = { pid, name: rg[pid].name || "Player", pts: 0, played: 0 };
         const d = haversineMeters(r.revealed.lat, r.revealed.lng, rg[pid].lat, rg[pid].lng);
         totals[pid].pts += calcPoints(d);
         totals[pid].played += 1;
@@ -538,6 +578,10 @@ function initApp() {
   }
 
   function renderResultsTable(tbodyEl, rows, highlightPid, isOverall) {
+    if (!rows.length) {
+      tbodyEl.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">No players yet.</td></tr>`;
+      return;
+    }
     tbodyEl.innerHTML = rows.map((r, i) => {
       const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`;
       const cls = r.pid === highlightPid ? "me-row" : "";
@@ -548,11 +592,6 @@ function initApp() {
     }).join("");
   }
 
-  function esc(str) {
-    return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  }
-
-  // ---- Simple AES-GCM Coordinate Encryption with HOST_PIN ----
   async function deriveKey(pin) {
     const enc = new TextEncoder().encode(pin + "::conjola_salt_2026");
     const hash = await crypto.subtle.digest("SHA-256", enc);
@@ -560,9 +599,7 @@ function initApp() {
   }
 
   async function encryptCoords(lat, lng, pin) {
-    if (!window.crypto || !crypto.subtle) {
-      return btoa(JSON.stringify({ lat, lng }));
-    }
+    if (!window.crypto || !crypto.subtle) return btoa(JSON.stringify({ lat, lng }));
     const key = await deriveKey(pin);
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const data = new TextEncoder().encode(JSON.stringify({ lat, lng }));
@@ -574,9 +611,7 @@ function initApp() {
   }
 
   async function decryptCoords(b64, pin) {
-    if (!window.crypto || !crypto.subtle) {
-      return JSON.parse(atob(b64));
-    }
+    if (!window.crypto || !crypto.subtle) return JSON.parse(atob(b64));
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const iv = bytes.slice(0, 12);
     const data = bytes.slice(12);
@@ -585,7 +620,6 @@ function initApp() {
     return JSON.parse(new TextDecoder().decode(dec));
   }
 
-  // ---- Reveal Map Renderer (shared by Player & Host) ----
   function drawRevealMap(mapObj, layerGrp, round, roundRows, highlightPid) {
     layerGrp.clearLayers();
     if (!round || !round.revealed) return;
@@ -623,10 +657,10 @@ function initApp() {
     });
 
     setTimeout(() => {
-      mapObj.invalidateSize();
-      if (bounds.length > 1) mapObj.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
-      else mapObj.setView([ans.lat, ans.lng], 15);
-    }, 120);
+      mapObj.invalidateSize({ animate: false });
+      if (bounds.length > 1) mapObj.fitBounds(bounds, { padding: [38, 38], maxZoom: 16, animate: false });
+      else mapObj.setView([ans.lat, ans.lng], 15, { animate: false });
+    }, 80);
   }
 
   // =====================================================================
@@ -639,19 +673,18 @@ function initApp() {
     let draftMarker = null, draftPin = null;
     let activeRenderedRoundKey = null;
     let autoSubmittedForRound = null;
-    let timerInterval = null;
+    let subscribed = false;
 
-    if (!playerId) {
+    if (!playerId || !playerName) {
       $("joinView").classList.remove("hidden");
     } else {
-      $("playerNameInput").value = playerName;
       enterPlayerApp();
     }
 
     $("joinBtn").onclick = async () => {
       const name = $("playerNameInput").value.trim();
       if (!name) return alert("Please enter your name or team name.");
-      playerId = "p_" + Math.random().toString(36).slice(2, 10);
+      playerId = playerId || ("p_" + Math.random().toString(36).slice(2, 10));
       playerName = name;
       localStorage.setItem("conjola_pid", playerId);
       localStorage.setItem("conjola_pname", playerName);
@@ -660,36 +693,41 @@ function initApp() {
       enterPlayerApp();
     };
 
+    $("changeNameBtn").onclick = () => {
+      $("playerNameInput").value = playerName;
+      $("playerView").classList.add("hidden");
+      $("joinView").classList.remove("hidden");
+    };
+
     async function enterPlayerApp() {
-      // Re-register if Reset Game cleared players
-      const snap = await db.ref(`players/${playerId}`).once("value");
-      if (!snap.exists() && playerName) {
-        await db.ref(`players/${playerId}`).set({ name: playerName, joinedAt: firebase.database.ServerValue.TIMESTAMP });
-      }
+      await db.ref(`players/${playerId}`).set({ name: playerName, joinedAt: firebase.database.ServerValue.TIMESTAMP });
       $("playerNameLabel").textContent = playerName;
       $("playerView").classList.remove("hidden");
+      $("playerClueImg").onclick = () => openZoomModal($("playerClueImg").src);
+      $("submitGuessBtn").onclick = () => submitPlayerGuess(false);
 
-      initPlayerMaps();
-      subscribeSharedState(renderPlayerUI);
-      timerInterval = setInterval(updatePlayerTimer, 250);
+      if (!subscribed) {
+        subscribed = true;
+        subscribeSharedState(renderPlayerUI);
+        setInterval(updatePlayerTimer, 250);
+      } else {
+        renderPlayerUI();
+      }
     }
 
-    function initPlayerMaps() {
+    function ensurePlayerMap() {
       if (playerMap) return;
-      playerMap = L.map("playerMap").setView(LAKE_CONJOLA, DEFAULT_ZOOM);
-      attachLayerToggle(playerMap, $("playerLayerBtn"));
-
+      playerMap = createLazyMap("playerMap", "playerLayerBtn", LAKE_CONJOLA, DEFAULT_ZOOM);
       playerMap.on("click", (e) => {
         if (!canPlayerEdit()) return;
         setDraftPin(e.latlng.lat, e.latlng.lng);
       });
+    }
 
-      revealMap = L.map("revealMap").setView(LAKE_CONJOLA, DEFAULT_ZOOM);
-      attachLayerToggle(revealMap, $("revealLayerBtn"));
+    function ensureRevealMap() {
+      if (revealMap) return;
+      revealMap = createLazyMap("revealMap", "revealLayerBtn", LAKE_CONJOLA, DEFAULT_ZOOM);
       revealLayerGrp = L.layerGroup().addTo(revealMap);
-
-      $("playerClueImg").onclick = () => openZoomModal($("playerClueImg").src);
-      $("submitGuessBtn").onclick = () => submitPlayerGuess(false);
     }
 
     function canPlayerEdit() {
@@ -732,7 +770,9 @@ function initApp() {
       if (guessesMap[rk] && guessesMap[rk][playerId]) return;
       if (draftMarker && draftMarker.dragging) draftMarker.dragging.disable();
       $("submitGuessBtn").disabled = true;
+      await db.ref(`players/${playerId}`).set({ name: playerName, joinedAt: firebase.database.ServerValue.TIMESTAMP });
       await db.ref(`guesses/${rk}/${playerId}`).set({
+        name: playerName,
         lat: draftPin.lat,
         lng: draftPin.lng,
         auto: !!isAuto,
@@ -790,14 +830,17 @@ function initApp() {
 
       if (gameState.status === "playing") {
         $("playerPlay").classList.remove("hidden");
+        ensurePlayerMap();
 
         if (activeRenderedRoundKey !== rk) {
           activeRenderedRoundKey = rk;
           $("playerClueImg").src = round.photoData;
           draftPin = null;
           if (draftMarker) { playerMap.removeLayer(draftMarker); draftMarker = null; }
-          playerMap.setView(LAKE_CONJOLA, DEFAULT_ZOOM);
-          setTimeout(() => playerMap.invalidateSize(), 120);
+          setTimeout(() => {
+            playerMap.invalidateSize({ animate: false });
+            playerMap.setView(LAKE_CONJOLA, DEFAULT_ZOOM, { animate: false });
+          }, 60);
         }
 
         const myGuess = guessesMap[rk] && guessesMap[rk][playerId];
@@ -824,6 +867,7 @@ function initApp() {
         updatePlayerTimer();
       } else if (gameState.status === "reveal") {
         $("playerReveal").classList.remove("hidden");
+        ensureRevealMap();
         $("revealTitle").textContent = `Round ${roundNum} Results`;
         const { roundRows, overallRows } = computeResults(rk);
         const me = roundRows.find((r) => r.pid === playerId);
@@ -842,7 +886,6 @@ function initApp() {
     let hostUnlocked = sessionStorage.getItem("conjola_host_pin") === HOST_PIN;
     let hostRevealMap = null, hostRevealGrp = null;
     let pinAdjustMap = null, pinAdjustMarker = null, pinAdjustTargetKey = null, pinAdjustDraft = null;
-    let hostTimerInterval = null;
 
     if (hostUnlocked) {
       enterHostApp();
@@ -866,26 +909,42 @@ function initApp() {
       $("qrCode").innerHTML = "";
       new QRCode($("qrCode"), { text: playerJoinUrl, width: 120, height: 120 });
 
-      hostRevealMap = L.map("hostRevealMap").setView(LAKE_CONJOLA, DEFAULT_ZOOM);
-      attachLayerToggle(hostRevealMap, $("hostLayerBtn"));
-      hostRevealGrp = L.layerGroup().addTo(hostRevealMap);
-
-      pinAdjustMap = L.map("pinAdjustMap").setView(LAKE_CONJOLA, DEFAULT_ZOOM);
-      attachLayerToggle(pinAdjustMap, $("pinAdjustLayerBtn"));
-      pinAdjustMap.on("click", (e) => setAdjustPin(e.latlng.lat, e.latlng.lng));
-
       $("hostClueImg").onclick = () => openZoomModal($("hostClueImg").src);
       $("toggleSetupBtn").onclick = () => $("hostSetupCard").classList.toggle("hidden");
       $("closePinModalBtn").onclick = () => $("pinAdjustModal").classList.add("hidden");
+      $("centerPinModalBtn").onclick = () => {
+        if (pinAdjustMap && pinAdjustDraft) {
+          pinAdjustMap.setView([pinAdjustDraft.lat, pinAdjustDraft.lng], 16, { animate: true });
+        }
+      };
       $("savePinModalBtn").onclick = saveAdjustedPin;
       $("photoUploadInput").onchange = handlePhotoUploads;
+
+      $("hostPrevBtn").onclick = () => jumpToRound(Math.max(0, (gameState.activeRoundIndex || 0) - 1));
+      $("hostLobbyBtn").onclick = () => db.ref("game").set({ status: "lobby", activeRoundIndex: gameState.activeRoundIndex || 0, roundEndsAt: 0 });
       $("hostStartBtn").onclick = hostStartRound;
       $("hostRevealBtn").onclick = hostRevealAnswer;
-      $("hostNextBtn").onclick = hostNextRound;
+      $("hostNextBtn").onclick = () => {
+        const keys = getSortedRoundKeys();
+        const nextIdx = Math.min(keys.length - 1, (gameState.activeRoundIndex || 0) + 1);
+        jumpToRound(nextIdx);
+      };
       $("resetGameBtn").onclick = hostResetGame;
 
       subscribeSharedState(renderHostUI);
-      hostTimerInterval = setInterval(updateHostTimer, 250);
+      setInterval(updateHostTimer, 250);
+    }
+
+    function ensureHostRevealMap() {
+      if (hostRevealMap) return;
+      hostRevealMap = createLazyMap("hostRevealMap", "hostLayerBtn", LAKE_CONJOLA, DEFAULT_ZOOM);
+      hostRevealGrp = L.layerGroup().addTo(hostRevealMap);
+    }
+
+    function ensurePinAdjustMap() {
+      if (pinAdjustMap) return;
+      pinAdjustMap = createLazyMap("pinAdjustMap", "pinAdjustLayerBtn", LAKE_CONJOLA, DEFAULT_ZOOM);
+      pinAdjustMap.on("click", (e) => setAdjustPin(e.latlng.lat, e.latlng.lng));
     }
 
     async function handlePhotoUploads(e) {
@@ -901,7 +960,7 @@ function initApp() {
         try { gps = await exifr.gps(f); } catch (_) {}
 
         const photoData = await compressImage(f, 1100, 0.72);
-        const hasGps = !!(gps && typeof gps.latitude === "number" && typeof gps.longitude === "number");
+        const hasGps = !!(gps && typeof gps.latitude === "number" && typeof gps.longitude === "number" && !Number.isNaN(gps.latitude));
         const lat = hasGps ? gps.latitude : LAKE_CONJOLA[0];
         const lng = hasGps ? gps.longitude : LAKE_CONJOLA[1];
         const secretCoords = await encryptCoords(lat, lng, HOST_PIN);
@@ -911,11 +970,12 @@ function initApp() {
           title: f.name.replace(/\.[^/.]+$/, ""),
           order: orderBase,
           hasGps,
+          previewCoords: hasGps ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : "",
           photoData,
           secretCoords
         });
       }
-      $("uploadStatus").textContent = `Added ${files.length} photo(s)! Verify pins below if needed.`;
+      $("uploadStatus").textContent = `Added ${files.length} photo(s)! Tap 📍 Pin on any photo to inspect.`;
       e.target.value = "";
     }
 
@@ -947,22 +1007,30 @@ function initApp() {
       const coords = await decryptCoords(r.secretCoords, HOST_PIN);
       $("pinAdjustTitle").textContent = `Location: ${r.title}`;
       $("pinAdjustModal").classList.remove("hidden");
+
       setTimeout(() => {
-        pinAdjustMap.invalidateSize();
-        pinAdjustMap.setView([coords.lat, coords.lng], 15);
+        ensurePinAdjustMap();
+        pinAdjustMap.invalidateSize({ animate: false });
+        pinAdjustMap.setView([coords.lat, coords.lng], 16, { animate: false });
         setAdjustPin(coords.lat, coords.lng);
-      }, 100);
+      }, 60);
     }
 
     function setAdjustPin(lat, lng) {
       pinAdjustDraft = { lat, lng };
-      $("pinAdjustCoords").textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      $("pinAdjustCoords").textContent = `Pin: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
       if (!pinAdjustMarker) {
-        pinAdjustMarker = L.marker([lat, lng], { draggable: true }).addTo(pinAdjustMap);
+        const icon = L.divIcon({
+          className: "",
+          html: '<div class="target-star">📍</div>',
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
+        });
+        pinAdjustMarker = L.marker([lat, lng], { icon, draggable: true }).addTo(pinAdjustMap);
         pinAdjustMarker.on("dragend", () => {
           const p = pinAdjustMarker.getLatLng();
           pinAdjustDraft = { lat: p.lat, lng: p.lng };
-          $("pinAdjustCoords").textContent = `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+          $("pinAdjustCoords").textContent = `Pin: ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
         });
       } else {
         pinAdjustMarker.setLatLng([lat, lng]);
@@ -972,8 +1040,16 @@ function initApp() {
     async function saveAdjustedPin() {
       if (!pinAdjustTargetKey || !pinAdjustDraft) return;
       const secretCoords = await encryptCoords(pinAdjustDraft.lat, pinAdjustDraft.lng, HOST_PIN);
-      await db.ref(`rounds/${pinAdjustTargetKey}`).update({ secretCoords, hasGps: true });
+      await db.ref(`rounds/${pinAdjustTargetKey}`).update({
+        secretCoords,
+        hasGps: true,
+        previewCoords: `${pinAdjustDraft.lat.toFixed(5)}, ${pinAdjustDraft.lng.toFixed(5)}`
+      });
       $("pinAdjustModal").classList.add("hidden");
+    }
+
+    async function jumpToRound(idx) {
+      await db.ref("game").set({ status: "lobby", activeRoundIndex: idx, roundEndsAt: 0 });
     }
 
     async function hostStartRound() {
@@ -997,23 +1073,6 @@ function initApp() {
       const coords = await decryptCoords(roundsMap[rk].secretCoords, HOST_PIN);
       await db.ref(`rounds/${rk}/revealed`).set(coords);
       await db.ref("game/status").set("reveal");
-    }
-
-    async function hostNextRound() {
-      const keys = getSortedRoundKeys();
-      const nextIdx = gameState.activeRoundIndex + 1;
-      if (nextIdx >= keys.length) {
-        alert("That was the last photo! Add more photos or Reset Scores to play again.");
-        return;
-      }
-      const nextKey = keys[nextIdx];
-      await db.ref(`rounds/${nextKey}/revealed`).remove();
-      await db.ref(`guesses/${nextKey}`).remove();
-      await db.ref("game").set({
-        status: "playing",
-        activeRoundIndex: nextIdx,
-        roundEndsAt: nowSynced() + ROUND_SECONDS * 1000
-      });
     }
 
     async function hostResetGame() {
@@ -1043,48 +1102,55 @@ function initApp() {
 
     function renderHostUI() {
       const keys = getSortedRoundKeys();
-      const playerCount = Object.keys(playersMap).length;
-      $("hostPlayersBadge").textContent = `👥 ${playerCount} player${playerCount === 1 ? "" : "s"}`;
+      const rk = keys[gameState.activeRoundIndex];
+      const round = rk ? roundsMap[rk] : null;
+      const allPlayers = getCombinedPlayers(rk);
+      const playerIds = Object.keys(allPlayers);
+      const rGuesses = (rk && guessesMap[rk]) || {};
+      const subCount = Object.keys(rGuesses).length;
 
-      // Render Queue List
+      $("hostPlayersBadge").textContent = `👥 ${playerIds.length} player${playerIds.length === 1 ? "" : "s"}`;
+      $("hostSubmittedBadge").textContent = `📩 ${subCount} / ${playerIds.length} submitted`;
+
+      $("hostPlayersLiveList").innerHTML = playerIds.map((pid) => {
+        const done = !!rGuesses[pid];
+        return `<span class="badge" style="border-color:${done ? "var(--green)" : "var(--border)"};">${done ? "✅" : "⏳"} ${esc(allPlayers[pid].name)}</span>`;
+      }).join("");
+
       if (!keys.length) {
         $("hostRoundsList").innerHTML = "<p>No photos uploaded yet.</p>";
       } else {
-        $("hostRoundsList").innerHTML = keys.map((rk, idx) => {
-          const r = roundsMap[rk];
-          const isActive = idx === gameState.activeRoundIndex && gameState.status !== "lobby";
+        $("hostRoundsList").innerHTML = keys.map((k, idx) => {
+          const r = roundsMap[k];
+          const isCurrent = idx === (gameState.activeRoundIndex || 0);
           const gpsTag = r.hasGps
-            ? `<span style="color:var(--green); font-size:12px;">✅ GPS Ready</span>`
-            : `<span style="color:var(--amber); font-size:12px;">⚠ No EXIF GPS (set manually)</span>`;
+            ? `<span style="color:var(--green); font-size:12px;">✅ GPS Ready ${r.previewCoords ? "(" + esc(r.previewCoords) + ")" : ""}</span>`
+            : `<span style="color:var(--amber); font-size:12px;">⚠ No EXIF GPS — tap Pin to set</span>`;
           return `
-            <div class="round-item" style="${isActive ? "border-color:var(--accent);" : ""}">
+            <div class="round-item" style="${isCurrent ? "border-color:var(--accent);" : ""}">
               <img src="${r.photoData}" alt="thumb" />
               <div style="flex:1; min-width:140px;">
                 <strong>Round ${idx + 1}: ${esc(r.title)}</strong><br/>${gpsTag}
               </div>
-              <button class="btn-ghost btn-sm" onclick="window.__adjPin('${rk}')">📍 Pin</button>
-              <button class="btn-ghost btn-sm" onclick="window.__jumpRound(${idx})">Select</button>
-              <button class="btn-red btn-sm" onclick="window.__delRound('${rk}')">✕</button>
+              <button class="btn-ghost btn-sm" onclick="window.__adjPin('${k}')">📍 Pin</button>
+              <button class="btn-ghost btn-sm" onclick="window.__jumpRound(${idx})">${isCurrent ? "Selected" : "Select"}</button>
+              <button class="btn-red btn-sm" onclick="window.__delRound('${k}')">✕</button>
             </div>`;
         }).join("");
       }
 
-      window.__adjPin = (rk) => openAdjustModal(rk);
-      window.__jumpRound = async (idx) => {
-        await db.ref("game").set({ status: "lobby", activeRoundIndex: idx, roundEndsAt: 0 });
-      };
-      window.__delRound = async (rk) => {
-        if (confirm("Delete this photo?")) await db.ref(`rounds/${rk}`).remove();
+      window.__adjPin = (k) => openAdjustModal(k);
+      window.__jumpRound = (idx) => jumpToRound(idx);
+      window.__delRound = async (k) => {
+        if (confirm("Delete this photo?")) await db.ref(`rounds/${k}`).remove();
       };
 
-      const rk = keys[gameState.activeRoundIndex];
-      const round = rk ? roundsMap[rk] : null;
-      const subCount = rk && guessesMap[rk] ? Object.keys(guessesMap[rk]).length : 0;
-      $("hostSubmittedBadge").textContent = `📩 ${subCount} / ${playerCount} submitted`;
-
+      const idx = gameState.activeRoundIndex || 0;
+      $("hostPrevBtn").disabled = !keys.length || idx <= 0;
+      $("hostLobbyBtn").disabled = !round || gameState.status === "lobby";
       $("hostStartBtn").disabled = !round || gameState.status === "playing";
       $("hostRevealBtn").disabled = !round || gameState.status !== "playing";
-      $("hostNextBtn").disabled = !round || gameState.status !== "reveal" || gameState.activeRoundIndex >= keys.length - 1;
+      $("hostNextBtn").disabled = !keys.length || idx >= keys.length - 1;
 
       if (!round) {
         $("hostLiveTitle").textContent = "Upload photos to begin";
@@ -1092,8 +1158,7 @@ function initApp() {
         return;
       }
 
-      const rNum = gameState.activeRoundIndex + 1;
-      $("hostLiveTitle").textContent = `Round ${rNum} of ${keys.length} (${gameState.status.toUpperCase()})`;
+      $("hostLiveTitle").textContent = `Round ${idx + 1} of ${keys.length} (${gameState.status.toUpperCase()})`;
 
       if (gameState.status === "lobby") {
         $("hostBigScreenWrap").classList.add("hidden");
@@ -1104,6 +1169,7 @@ function initApp() {
         if (gameState.status === "reveal") {
           $("hostRevealMapWrap").classList.remove("hidden");
           $("hostTablesWrap").classList.remove("hidden");
+          ensureHostRevealMap();
           const { roundRows, overallRows } = computeResults(rk);
           drawRevealMap(hostRevealMap, hostRevealGrp, round, roundRows, null);
           renderResultsTable($("hostRoundResultsBody"), roundRows, null, false);
