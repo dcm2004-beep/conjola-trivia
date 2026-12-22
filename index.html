@@ -459,19 +459,24 @@ function initApp() {
   let guessesMap = {};
 
   // ---- Safe Lazy Leaflet Map Builder (prevents 0x0 hidden-container glitches) ----
-  function createLazyMap(elementId, layerBtnId, center, zoom) {
+  // MAX_MAP_ZOOM is one step below tile max (19) — Esri satellite imagery has
+  // no data at the highest zoom in many areas, so cap at 18 to avoid blank tiles.
+  const MAX_MAP_ZOOM = 18;
+
+  function createLazyMap(elementId, layerBtnId, center, zoom, startSat = false) {
     const el = $(elementId);
-    const map = L.map(elementId).setView(center, zoom);
+    const map = L.map(elementId, { maxZoom: MAX_MAP_ZOOM }).setView(center, Math.min(zoom, MAX_MAP_ZOOM));
     const street = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
+      maxZoom: MAX_MAP_ZOOM,
       attribution: "© OpenStreetMap"
     });
     const sat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-      maxZoom: 19,
+      maxZoom: MAX_MAP_ZOOM,
       attribution: "© Esri"
     });
-    let mode = "street";
-    street.addTo(map);
+    let mode = startSat ? "sat" : "street";
+    (startSat ? sat : street).addTo(map);
+    if (startSat) $(layerBtnId).textContent = "🗺 Street";
 
     $(layerBtnId).onclick = () => {
       if (mode === "street") {
@@ -515,9 +520,27 @@ function initApp() {
     return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(2)} km`;
   }
 
-  function calcPoints(m) {
-    if (m == null) return 0;
-    return Math.round(1000 * Math.exp(-m / 1500));
+  // Scoring: any guess within HIT_RADIUS_M of the answer scores 1 point.
+  // The single closest guess (with a guess) gets +1 bonus point.
+  const HIT_RADIUS_M = 50;
+
+  function calcRoundScores(round, roundGuesses) {
+    if (!round || !round.revealed) return {};
+    const ans = round.revealed;
+    const entries = Object.keys(roundGuesses || {}).map((pid) => {
+      const g = roundGuesses[pid];
+      if (!g || typeof g.lat !== "number" || typeof g.lng !== "number") return null;
+      return { pid, dist: haversineMeters(ans.lat, ans.lng, g.lat, g.lng) };
+    }).filter(Boolean);
+
+    const scores = {};
+    entries.forEach((e) => { scores[e.pid] = 0; });
+    entries.forEach((e) => { if (e.dist <= HIT_RADIUS_M) scores[e.pid] += 1; });
+    if (entries.length) {
+      const best = entries.reduce((a, b) => (b.dist < a.dist ? b : a));
+      scores[best.pid] += 1;
+    }
+    return scores;
   }
 
   function getSortedRoundKeys() {
@@ -556,8 +579,10 @@ function initApp() {
     const round = roundsMap[roundKey];
     if (!round || !round.revealed) return { roundRows: [], overallRows: [] };
     const ans = round.revealed;
+    if (typeof ans.lat !== "number" || typeof ans.lng !== "number") return { roundRows: [], overallRows: [] };
     const rGuesses = guessesMap[roundKey] || {};
     const allPlayers = getCombinedPlayers(roundKey);
+    const roundScores = calcRoundScores(round, rGuesses);
 
     const roundRows = Object.values(allPlayers).map((p) => {
       const g = rGuesses[p.pid];
@@ -568,9 +593,10 @@ function initApp() {
         lat: g ? g.lat : null,
         lng: g ? g.lng : null,
         dist,
-        pts: calcPoints(dist)
+        pts: roundScores[p.pid] || 0
       };
     }).sort((a, b) => {
+      if (a.pts !== b.pts) return b.pts - a.pts;
       if (a.dist == null && b.dist == null) return a.name.localeCompare(b.name);
       if (a.dist == null) return 1;
       if (b.dist == null) return -1;
@@ -586,11 +612,10 @@ function initApp() {
       const r = roundsMap[rk];
       if (!r || !r.revealed) return;
       if (typeof r.revealed.lat !== "number" || typeof r.revealed.lng !== "number") return;
-      const rg = guessesMap[rk] || {};
-      Object.keys(rg).forEach((pid) => {
-        if (!totals[pid]) totals[pid] = { pid, name: rg[pid].name || "Player", pts: 0, played: 0 };
-        const d = haversineMeters(r.revealed.lat, r.revealed.lng, rg[pid].lat, rg[pid].lng);
-        totals[pid].pts += calcPoints(d);
+      const scores = calcRoundScores(r, guessesMap[rk] || {});
+      Object.keys(scores).forEach((pid) => {
+        if (!totals[pid]) totals[pid] = { pid, name: (guessesMap[rk][pid] && guessesMap[rk][pid].name) || "Player", pts: 0, played: 0 };
+        totals[pid].pts += scores[pid];
         totals[pid].played += 1;
       });
     });
@@ -610,7 +635,8 @@ function initApp() {
       if (isOverall) {
         return `<tr class="${cls}"><td>${medal}</td><td>${esc(r.name)}</td><td><strong>${r.pts}</strong></td><td>${r.played}</td></tr>`;
       }
-      return `<tr class="${cls}"><td>${medal}</td><td>${esc(r.name)}</td><td>${formatDist(r.dist)}</td><td><strong>${r.pts}</strong></td></tr>`;
+      const hitTag = r.dist != null && r.dist <= HIT_RADIUS_M ? `🎯 ${formatDist(r.dist)}` : formatDist(r.dist);
+      return `<tr class="${cls}"><td>${medal}</td><td>${esc(r.name)}</td><td>${hitTag}</td><td><strong>${r.pts}</strong></td></tr>`;
     }).join("");
   }
 
@@ -754,7 +780,7 @@ function initApp() {
 
     function ensurePlayerMap() {
       if (playerMap) return;
-      playerMap = createLazyMap("playerMap", "playerLayerBtn", LAKE_CONJOLA, DEFAULT_ZOOM);
+      playerMap = createLazyMap("playerMap", "playerLayerBtn", LAKE_CONJOLA, DEFAULT_ZOOM, true);
       playerMap.on("click", (e) => {
         if (!canPlayerEdit()) return;
         setDraftPin(e.latlng.lat, e.latlng.lng);
@@ -763,7 +789,7 @@ function initApp() {
 
     function ensureRevealMap() {
       if (revealMap) return;
-      revealMap = createLazyMap("revealMap", "revealLayerBtn", LAKE_CONJOLA, DEFAULT_ZOOM);
+      revealMap = createLazyMap("revealMap", "revealLayerBtn", LAKE_CONJOLA, DEFAULT_ZOOM, true);
       revealLayerGrp = L.layerGroup().addTo(revealMap);
     }
 
@@ -1114,6 +1140,7 @@ function initApp() {
       if (!keys.length) return;
       const idx = Math.min(gameState.activeRoundIndex || 0, keys.length - 1);
       const rk = keys[idx];
+      autoRevealedForRound = null;
       await db.ref(`rounds/${rk}/revealed`).remove();
       await db.ref(`guesses/${rk}`).remove();
       await db.ref("game").set({
@@ -1158,6 +1185,8 @@ function initApp() {
       await db.ref().update(updates);
     }
 
+    let autoRevealedForRound = null;
+
     function updateHostTimer() {
       const badge = $("hostTimerBadge");
       if (gameState.status !== "playing") {
@@ -1165,11 +1194,20 @@ function initApp() {
         return;
       }
       badge.classList.remove("hidden");
-      const sec = Math.ceil(Math.max(0, gameState.roundEndsAt - nowSynced()) / 1000);
+      const ms = gameState.roundEndsAt - nowSynced();
+      const sec = Math.ceil(Math.max(0, ms) / 1000);
       badge.textContent = `⏱ ${sec}s`;
       badge.classList.remove("timer-warn", "timer-crit");
       if (sec <= 5) badge.classList.add("timer-crit");
       else if (sec <= 15) badge.classList.add("timer-warn");
+
+      // Auto-reveal once when the countdown hits zero
+      const keys = getSortedRoundKeys();
+      const rk = keys[gameState.activeRoundIndex];
+      if (ms <= 0 && rk && autoRevealedForRound !== rk) {
+        autoRevealedForRound = rk;
+        hostRevealAnswer();
+      }
     }
 
     function renderHostUI() {
@@ -1304,3 +1342,4 @@ function initApp() {
 </script>
 </body>
 </html>
+
