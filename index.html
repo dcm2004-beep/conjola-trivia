@@ -36,7 +36,42 @@
       min-height: 100vh;
     }
     .hidden { display: none !important; }
-    .container { max-width: 980px; margin: 0 auto; padding: 12px; }
+    .container { max-width: 980px; margin: 0 auto; padding: 8px; }
+    @media (max-width: 700px) {
+      .container { padding: 4px; }
+      .card { padding: 10px; margin-bottom: 8px; border-radius: 10px; }
+      h1 { font-size: 20px; }
+      h2 { font-size: 17px; }
+      h3 { font-size: 15px; }
+      p { margin-bottom: 6px; font-size: 13px; }
+      button { padding: 9px 12px; font-size: 13px; }
+      .btn-sm { padding: 6px 9px; font-size: 11px; }
+      table { font-size: 12px; }
+      th, td { padding: 6px 5px; }
+    }
+    /* Last-10s flashing banner sits behind map interactions (pointer-events: none) */
+    .countdown-flash {
+      position: fixed;
+      left: 0; right: 0;
+      top: 38%;
+      transform: translateY(-50%);
+      z-index: 450;
+      pointer-events: none;
+      background: rgba(239, 68, 68, 0.30);
+      border-top: 2px solid rgba(239, 68, 68, 0.7);
+      border-bottom: 2px solid rgba(239, 68, 68, 0.7);
+      color: #fff;
+      text-align: center;
+      font-size: 22px;
+      font-weight: 800;
+      padding: 14px 10px;
+      animation: flashPulse 1s infinite;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+    }
+    @keyframes flashPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -116,6 +151,11 @@
       display: block;
     }
     .photo-hint { font-size: 12px; color: var(--muted); text-align: center; margin-top: 4px; }
+    /* Player play view: shrink clue + map so everything fits one phone screen */
+    #playerPlay .clue-thumb { max-height: 22vh; }
+    #playerPlay .map-box { height: 44vh; min-height: 240px; }
+    #playerPlay .photo-hint { display: none; }
+    #playerPlay .card { padding: 6px; }
 
     .modal {
       position: fixed;
@@ -250,6 +290,7 @@
 
       <div id="playerSubmitBar" style="margin-top:10px;">
         <button id="submitGuessBtn" class="btn-green" style="width:100%;" disabled>Tap Map to Place Your Pin</button>
+        <div id="playerSavedBanner" class="status-banner status-wait hidden" style="margin-top:6px; padding:6px; font-size:12px;">💾 Pin auto-saved — keep adjusting if you like</div>
       </div>
 
       <div id="playerLockedBanner" class="status-banner status-wait hidden">
@@ -259,6 +300,9 @@
         ⏰ Time's up! Waiting for host to reveal the answer...
       </div>
     </div>
+
+    <!-- Last-10s flashing banner: fixed overlay, pointer-events none so map stays tappable -->
+    <div id="countdownFlash" class="countdown-flash hidden">⏰ HURRY! 10s</div>
 
     <div id="playerReveal" class="hidden">
       <div class="card">
@@ -771,7 +815,6 @@ function initApp() {
     let playerMap = null, revealMap = null, revealLayerGrp = null;
     let draftMarker = null, draftPin = null;
     let activeRenderedRoundKey = null;
-    let autoSubmittedForRound = null;
     let subscribed = false;
 
     if (!playerId || !playerName) {
@@ -803,7 +846,11 @@ function initApp() {
       $("playerNameLabel").textContent = playerName;
       $("playerView").classList.remove("hidden");
       $("playerClueImg").onclick = () => openZoomModal($("playerClueImg").src);
-      $("submitGuessBtn").onclick = () => submitPlayerGuess(false);
+      $("submitGuessBtn").onclick = () => {
+        // Manual press flushes the autosave immediately
+        if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null; }
+        submitPlayerGuess(false);
+      };
 
       if (!subscribed) {
         subscribed = true;
@@ -833,9 +880,18 @@ function initApp() {
       if (gameState.status !== "playing") return false;
       const rk = getSortedRoundKeys()[gameState.activeRoundIndex];
       if (!rk) return false;
-      const alreadySubmitted = !!(guessesMap[rk] && guessesMap[rk][playerId]);
-      const timeLeft = gameState.roundEndsAt - nowSynced();
-      return !alreadySubmitted && timeLeft > 0;
+      return gameState.roundEndsAt - nowSynced() > 0;
+    }
+
+    let autosaveTimer = null;
+    function scheduleAutosave() {
+      if (autosaveTimer) clearTimeout(autosaveTimer);
+      const sb = $("playerSavedBanner");
+      if (sb) sb.classList.add("hidden");
+      autosaveTimer = setTimeout(() => {
+        autosaveTimer = null;
+        if (draftPin && canPlayerEdit()) submitPlayerGuess(true);
+      }, 700);
     }
 
     function setDraftPin(lat, lng) {
@@ -848,28 +904,25 @@ function initApp() {
           iconAnchor: [12, 12]
         });
         draftMarker = L.marker([lat, lng], { icon, draggable: true }).addTo(playerMap);
-        draftMarker.on("dragend", () => {
+        draftMarker.on("drag dragend", () => {
           if (!canPlayerEdit()) {
             draftMarker.setLatLng([draftPin.lat, draftPin.lng]);
             return;
           }
           const pos = draftMarker.getLatLng();
-          draftPin = { lat: pos.lat, lng: pos.lng };
+          setDraftPin(pos.lat, pos.lng);
         });
       } else {
         draftMarker.setLatLng([lat, lng]);
       }
-      $("submitGuessBtn").disabled = false;
-      $("submitGuessBtn").textContent = "Submit Guess (Lock In)";
+      // Auto-save: every pin drop/drag updates the stored guess (debounced)
+      scheduleAutosave();
     }
 
     async function submitPlayerGuess(isAuto) {
       const rk = getSortedRoundKeys()[gameState.activeRoundIndex];
       if (!rk || !draftPin) return;
-      if (guessesMap[rk] && guessesMap[rk][playerId]) return;
-      if (draftMarker && draftMarker.dragging) draftMarker.dragging.disable();
-      $("submitGuessBtn").disabled = true;
-      if (navigator.vibrate) navigator.vibrate(40);
+      if (!canPlayerEdit()) return;
       await db.ref(`players/${playerId}`).set({ name: playerName, joinedAt: firebase.database.ServerValue.TIMESTAMP });
       await db.ref(`guesses/${rk}/${playerId}`).set({
         name: playerName,
@@ -878,12 +931,21 @@ function initApp() {
         auto: !!isAuto,
         submittedAt: firebase.database.ServerValue.TIMESTAMP
       });
+      // Show "saved" feedback for auto-saves
+      if (isAuto) {
+        const sb = $("playerSavedBanner");
+        if (sb) {
+          sb.classList.remove("hidden");
+          setTimeout(() => sb.classList.add("hidden"), 1600);
+        }
+      }
     }
 
     function updatePlayerTimer() {
       const badge = $("playerTimerBadge");
       if (gameState.status !== "playing") {
         badge.classList.add("hidden");
+        $("countdownFlash").classList.add("hidden");
         return;
       }
       badge.classList.remove("hidden");
@@ -894,18 +956,22 @@ function initApp() {
       if (sec <= 5) badge.classList.add("timer-crit");
       else if (sec <= 15) badge.classList.add("timer-warn");
 
-      const rk = getSortedRoundKeys()[gameState.activeRoundIndex];
-      const hasSubmitted = !!(rk && guessesMap[rk] && guessesMap[rk][playerId]);
+      // Last-10s flashing banner (non-blocking, map stays tappable)
+      const flash = $("countdownFlash");
+      if (sec <= 10 && sec > 0) {
+        flash.textContent = `⏰ HURRY! ${sec}s`;
+        flash.classList.remove("hidden");
+      } else {
+        flash.classList.add("hidden");
+      }
 
       if (ms <= 0) {
+        // Time's up: flush any pending autosave, then lock the pin
+        if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null; }
         if (draftMarker && draftMarker.dragging) draftMarker.dragging.disable();
-        if (!hasSubmitted && draftPin && autoSubmittedForRound !== rk) {
-          autoSubmittedForRound = rk;
-          submitPlayerGuess(true);
-        } else if (!hasSubmitted && !draftPin) {
-          $("playerSubmitBar").classList.add("hidden");
-          $("playerExpiredBanner").classList.remove("hidden");
-        }
+        if (draftPin) submitPlayerGuess(true);
+        $("playerSubmitBar").classList.add("hidden");
+        $("playerExpiredBanner").classList.remove("hidden");
       }
     }
 
@@ -948,22 +1014,20 @@ function initApp() {
         const myGuess = guessesMap[rk] && guessesMap[rk][playerId];
         const ms = gameState.roundEndsAt - nowSynced();
 
-        if (myGuess) {
-          if (!draftMarker) setDraftPin(myGuess.lat, myGuess.lng);
+        if (ms <= 0) {
+          // Round over: pin locked wherever it was last auto-saved
           if (draftMarker && draftMarker.dragging) draftMarker.dragging.disable();
-          $("playerSubmitBar").classList.add("hidden");
-          $("playerExpiredBanner").classList.add("hidden");
-          $("playerLockedBanner").classList.remove("hidden");
-        } else if (ms <= 0) {
           $("playerSubmitBar").classList.add("hidden");
           $("playerLockedBanner").classList.add("hidden");
           $("playerExpiredBanner").classList.remove("hidden");
         } else {
+          // Round live: auto-save model — pin updates saved continuously
+          if (myGuess && !draftPin && !draftMarker) setDraftPin(myGuess.lat, myGuess.lng);
           $("playerSubmitBar").classList.remove("hidden");
           $("playerLockedBanner").classList.add("hidden");
           $("playerExpiredBanner").classList.add("hidden");
           $("submitGuessBtn").disabled = !draftPin;
-          $("submitGuessBtn").textContent = draftPin ? "Submit Guess (Lock In)" : "Tap Map to Place Your Pin";
+          $("submitGuessBtn").textContent = draftPin ? "✅ Pin Saved — Adjust Anytime Until Time Runs Out" : "Tap Map to Place Your Pin";
           if (draftMarker && draftMarker.dragging) draftMarker.dragging.enable();
         }
         updatePlayerTimer();
