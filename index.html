@@ -152,6 +152,18 @@
       flex-wrap: wrap;
     }
     .round-item img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; }
+    .coord-input {
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--accent);
+      font-size: 13px;
+      width: 118px;
+    }
+    .coord-input:focus { outline: none; border-color: var(--accent); }
+    .setup-ok { color: var(--green); font-weight: 700; font-size: 13px; }
+    .setup-warn { color: var(--amber); font-weight: 700; font-size: 13px; }
     .qr-box { background: #fff; padding: 10px; border-radius: 10px; display: inline-block; }
     .status-banner {
       padding: 12px;
@@ -307,7 +319,8 @@
         </div>
       </div>
 
-      <h3 style="margin-top:8px;">2. Photo Rounds Queue</h3>
+      <h3 style="margin-top:8px;">2. Photo Rounds Queue — Verify Before Running</h3>
+      <div id="setupChecklist" style="margin:6px 0 10px 0;"></div>
       <div id="hostRoundsList"><p>No photos added yet.</p></div>
     </div>
 
@@ -383,9 +396,17 @@
       <button id="pinAdjustLayerBtn" class="map-layer-btn" type="button">🛰 Satellite</button>
     </div>
     <div class="between" style="margin-top:10px;">
-      <span id="pinAdjustCoords" style="font-size:13px; color:var(--accent); font-weight:600;"></span>
-      <button id="savePinModalBtn" class="btn-green" type="button">Save Location</button>
+      <div class="row" style="gap:6px;">
+        <label style="font-size:11px; color:var(--muted);">LAT
+          <input id="pinAdjustLatInput" type="text" class="coord-input" placeholder="-35.269389" />
+        </label>
+        <label style="font-size:11px; color:var(--muted);">LNG
+          <input id="pinAdjustLngInput" type="text" class="coord-input" placeholder="150.497861" />
+        </label>
+      </div>
+      <button id="savePinModalBtn" class="btn-green" type="button">💾 Save Location</button>
     </div>
+    <p style="font-size:12px; color:var(--muted); margin:8px 0 0 0;">Type coordinates to move the pin, or tap/drag the pin to fill them in. Saved coords appear in the setup queue instantly.</p>
   </div>
 </div>
 
@@ -1039,7 +1060,8 @@ function initApp() {
 
     function setAdjustPin(lat, lng) {
       pinAdjustDraft = { lat, lng };
-      $("pinAdjustCoords").textContent = `Pin: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      $("pinAdjustLatInput").value = lat.toFixed(6);
+      $("pinAdjustLngInput").value = lng.toFixed(6);
       if (!pinAdjustMarker) {
         const icon = L.divIcon({
           className: "",
@@ -1048,15 +1070,29 @@ function initApp() {
           iconAnchor: [15, 15]
         });
         pinAdjustMarker = L.marker([lat, lng], { icon, draggable: true }).addTo(pinAdjustMap);
-        pinAdjustMarker.on("dragend", () => {
+        pinAdjustMarker.on("drag dragend", () => {
           const p = pinAdjustMarker.getLatLng();
-          pinAdjustDraft = { lat: p.lat, lng: p.lng };
-          $("pinAdjustCoords").textContent = `Pin: ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+          setAdjustPin(p.lat, p.lng);
         });
       } else {
         pinAdjustMarker.setLatLng([lat, lng]);
       }
+      pinAdjustMap.panTo([lat, lng], { animate: true });
     }
+
+    // Typing coordinates moves the pin live
+    function wireCoordInputs() {
+      const apply = () => {
+        const lat = parseFloat($("pinAdjustLatInput").value);
+        const lng = parseFloat($("pinAdjustLngInput").value);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          setAdjustPin(lat, lng);
+        }
+      };
+      $("pinAdjustLatInput").oninput = apply;
+      $("pinAdjustLngInput").oninput = apply;
+    }
+    wireCoordInputs();
 
     async function saveAdjustedPin() {
       if (!pinAdjustTargetKey || !pinAdjustDraft) return;
@@ -1153,27 +1189,66 @@ function initApp() {
         return `<span class="badge" style="border-color:${done ? "var(--green)" : "var(--border)"};">${done ? "✅" : "⏳"} ${esc(allPlayers[pid].name)}</span>`;
       }).join("");
 
+      // ---- Pre-run setup checklist ----
+      const missingGps = keys.filter((k) => {
+        const r = roundsMap[k];
+        return !(r && r.hasGps && typeof r.secretCoords === "string" && r.secretCoords);
+      });
+      if (!keys.length) {
+        $("setupChecklist").innerHTML = `<span class="setup-warn">⬜ Upload photos to get started.</span>`;
+      } else if (missingGps.length) {
+        $("setupChecklist").innerHTML = `<span class="setup-warn">⚠ ${missingGps.length} of ${keys.length} photo(s) still need a location — set the pin (or type coords) before running those rounds.</span>`;
+      } else {
+        $("setupChecklist").innerHTML = `<span class="setup-ok">✅ All ${keys.length} photo(s) have locations set — you're ready to run the game!</span>`;
+      }
+
       if (!keys.length) {
         $("hostRoundsList").innerHTML = "<p>No photos uploaded yet.</p>";
       } else {
         $("hostRoundsList").innerHTML = keys.map((k, idx) => {
           const r = roundsMap[k];
           const isCurrent = idx === (gameState.activeRoundIndex || 0);
+          const pc = (r.previewCoords || "").match(/(-?\d+\.?\d*)\s*,\s*(-?\d+\.?\d*)/);
+          const latVal = pc ? pc[1] : "";
+          const lngVal = pc ? pc[2] : "";
           const gpsTag = r.hasGps
-            ? `<span style="color:var(--green); font-size:12px;">✅ GPS Ready ${r.previewCoords ? "(" + esc(r.previewCoords) + ")" : ""}</span>`
-            : `<span style="color:var(--amber); font-size:12px;">⚠ No EXIF GPS — tap Pin to set</span>`;
+            ? `<span class="setup-ok" style="font-size:12px;">✅ Location set</span>`
+            : `<span class="setup-warn" style="font-size:12px;">⚠ No location yet</span>`;
           return `
             <div class="round-item" style="${isCurrent ? "border-color:var(--accent);" : ""}">
-              <img src="${r.photoData}" alt="thumb" />
-              <div style="flex:1; min-width:140px;">
+              <img src="${r.photoData}" alt="thumb" onclick="window.__zoomPhoto(this.src)" style="cursor:zoom-in;" />
+              <div style="flex:1; min-width:200px;">
                 <strong>Round ${idx + 1}: ${esc(r.title)}</strong><br/>${gpsTag}
               </div>
-              <button class="btn-ghost btn-sm" onclick="window.__adjPin('${k}')">📍 Pin</button>
-              <button class="btn-ghost btn-sm" onclick="window.__jumpRound(${idx})">${isCurrent ? "Selected" : "Select"}</button>
-              <button class="btn-red btn-sm" onclick="window.__delRound('${k}')">✕</button>
+              <div class="row" style="gap:5px;">
+                <input id="lat_${k}" class="coord-input" type="text" placeholder="lat" value="${latVal}" />
+                <input id="lng_${k}" class="coord-input" type="text" placeholder="lng" value="${lngVal}" />
+                <button class="btn-green btn-sm" onclick="window.__saveCoords('${k}')">💾</button>
+                <button class="btn-ghost btn-sm" onclick="window.__adjPin('${k}')" title="Verify on map">🗺</button>
+              </div>
+              <div class="row" style="gap:5px;">
+                <button class="btn-ghost btn-sm" onclick="window.__jumpRound(${idx})">${isCurrent ? "Selected" : "Select"}</button>
+                <button class="btn-red btn-sm" onclick="window.__delRound('${k}')">✕</button>
+              </div>
             </div>`;
         }).join("");
       }
+
+      window.__zoomPhoto = (src) => openZoomModal(src);
+      window.__saveCoords = async (k) => {
+        const lat = parseFloat($(`lat_${k}`).value);
+        const lng = parseFloat($(`lng_${k}`).value);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+          alert("Enter valid numbers: lat between -90..90, lng between -180..180.");
+          return;
+        }
+        const secretCoords = await encryptCoords(lat, lng, HOST_PIN);
+        await db.ref(`rounds/${k}`).update({
+          secretCoords,
+          hasGps: true,
+          previewCoords: `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+        });
+      };
 
       window.__adjPin = (k) => openAdjustModal(k);
       window.__jumpRound = (idx) => jumpToRound(idx);
