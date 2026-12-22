@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Lake Conjola Photo Hunt Trivia</title>
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%8D%3C/text%3E%3C/svg%3E" />
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -221,6 +223,7 @@
     <div id="playerLobby" class="card" style="text-align:center; padding:32px 16px;">
       <h2>Get Ready!</h2>
       <p>Waiting for the host to start the next photo round...</p>
+      <span id="lobbyPlayerCount" class="badge" style="margin-top:6px;">👥 1 player joined</span>
     </div>
 
     <div id="playerPlay" class="hidden">
@@ -629,8 +632,17 @@ function initApp() {
       tbodyEl.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">No players yet.</td></tr>`;
       return;
     }
+    // Tie-aware placement: players with equal pts+dist share the same rank label
     tbodyEl.innerHTML = rows.map((r, i) => {
-      const medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`;
+      let medal;
+      if (i > 0 && r.pts === rows[i - 1].pts &&
+          (isOverall || r.dist === rows[i - 1].dist)) {
+        medal = "=";
+      } else if (isOverall) {
+        medal = `${i + 1}`;
+      } else {
+        medal = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}`;
+      }
       const cls = r.pid === highlightPid ? "me-row" : "";
       if (isOverall) {
         return `<tr class="${cls}"><td>${medal}</td><td>${esc(r.name)}</td><td><strong>${r.pts}</strong></td><td>${r.played}</td></tr>`;
@@ -833,6 +845,7 @@ function initApp() {
       if (guessesMap[rk] && guessesMap[rk][playerId]) return;
       if (draftMarker && draftMarker.dragging) draftMarker.dragging.disable();
       $("submitGuessBtn").disabled = true;
+      if (navigator.vibrate) navigator.vibrate(40);
       await db.ref(`players/${playerId}`).set({ name: playerName, joinedAt: firebase.database.ServerValue.TIMESTAMP });
       await db.ref(`guesses/${rk}/${playerId}`).set({
         name: playerName,
@@ -884,6 +897,8 @@ function initApp() {
       if (gameState.status === "lobby" || !round) {
         $("playerRoundBadge").textContent = "Lobby";
         $("playerLobby").classList.remove("hidden");
+        const pCount = Object.keys(getCombinedPlayers()).length;
+        $("lobbyPlayerCount").textContent = `👥 ${pCount} player${pCount === 1 ? "" : "s"} joined`;
         activeRenderedRoundKey = null;
         return;
       }
@@ -1022,7 +1037,9 @@ function initApp() {
         let gps = null;
         try { gps = await exifr.gps(f); } catch (_) {}
 
-        const photoData = await compressImage(f, 1100, 0.72);
+        // 800px is plenty for a phone clue photo — keeps RTDB payloads small
+        // so players join and sync fast.
+        const photoData = await compressImage(f, 800, 0.7);
         const hasGps = !!(gps && typeof gps.latitude === "number" && typeof gps.longitude === "number" && !Number.isNaN(gps.latitude));
         const lat = hasGps ? gps.latitude : LAKE_CONJOLA[0];
         const lng = hasGps ? gps.longitude : LAKE_CONJOLA[1];
@@ -1342,4 +1359,5 @@ function initApp() {
 </script>
 </body>
 </html>
+
 
