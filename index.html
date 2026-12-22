@@ -527,6 +527,7 @@ function initApp() {
   // The single closest guess (with a guess) gets +1 bonus point.
   const HIT_RADIUS_M = 50;
 
+  // Returns { [pid]: { pts, hit, bonus } } per round
   function calcRoundScores(round, roundGuesses) {
     if (!round || !round.revealed) return {};
     const ans = round.revealed;
@@ -537,11 +538,14 @@ function initApp() {
     }).filter(Boolean);
 
     const scores = {};
-    entries.forEach((e) => { scores[e.pid] = 0; });
-    entries.forEach((e) => { if (e.dist <= HIT_RADIUS_M) scores[e.pid] += 1; });
+    entries.forEach((e) => { scores[e.pid] = { pts: 0, hit: false, bonus: 0 }; });
+    entries.forEach((e) => {
+      if (e.dist <= HIT_RADIUS_M) { scores[e.pid].pts += 1; scores[e.pid].hit = true; }
+    });
     if (entries.length) {
       const best = entries.reduce((a, b) => (b.dist < a.dist ? b : a));
-      scores[best.pid] += 1;
+      scores[best.pid].pts += 1;
+      scores[best.pid].bonus = 1;
     }
     return scores;
   }
@@ -590,13 +594,16 @@ function initApp() {
     const roundRows = Object.values(allPlayers).map((p) => {
       const g = rGuesses[p.pid];
       const dist = g ? haversineMeters(ans.lat, ans.lng, g.lat, g.lng) : null;
+      const sc = roundScores[p.pid] || { pts: 0, hit: false, bonus: 0 };
       return {
         pid: p.pid,
         name: p.name,
         lat: g ? g.lat : null,
         lng: g ? g.lng : null,
         dist,
-        pts: roundScores[p.pid] || 0
+        pts: sc.pts,
+        hit: sc.hit,
+        bonus: sc.bonus
       };
     }).sort((a, b) => {
       if (a.pts !== b.pts) return b.pts - a.pts;
@@ -617,8 +624,9 @@ function initApp() {
       if (typeof r.revealed.lat !== "number" || typeof r.revealed.lng !== "number") return;
       const scores = calcRoundScores(r, guessesMap[rk] || {});
       Object.keys(scores).forEach((pid) => {
-        if (!totals[pid]) totals[pid] = { pid, name: (guessesMap[rk][pid] && guessesMap[rk][pid].name) || "Player", pts: 0, played: 0 };
-        totals[pid].pts += scores[pid];
+        if (!totals[pid]) totals[pid] = { pid, name: (guessesMap[rk][pid] && guessesMap[rk][pid].name) || "Player", pts: 0, bonusTotal: 0, played: 0 };
+        totals[pid].pts += scores[pid].pts;
+        totals[pid].bonusTotal += scores[pid].bonus;
         totals[pid].played += 1;
       });
     });
@@ -645,10 +653,12 @@ function initApp() {
       }
       const cls = r.pid === highlightPid ? "me-row" : "";
       if (isOverall) {
-        return `<tr class="${cls}"><td>${medal}</td><td>${esc(r.name)}</td><td><strong>${r.pts}</strong></td><td>${r.played}</td></tr>`;
+        const bonusNote = r.bonusTotal ? ` <span style="color:var(--amber); font-size:12px;">(+${r.bonusTotal} bonus)</span>` : "";
+        return `<tr class="${cls}"><td>${medal}</td><td>${esc(r.name)}</td><td><strong>${r.pts}</strong>${bonusNote}</td><td>${r.played}</td></tr>`;
       }
       const hitTag = r.dist != null && r.dist <= HIT_RADIUS_M ? `🎯 ${formatDist(r.dist)}` : formatDist(r.dist);
-      return `<tr class="${cls}"><td>${medal}</td><td>${esc(r.name)}</td><td>${hitTag}</td><td><strong>${r.pts}</strong></td></tr>`;
+      const bonusNote = r.bonus ? ` <span style="color:var(--amber); font-size:12px;">(1 bonus point)</span>` : "";
+      return `<tr class="${cls}"><td>${medal}</td><td>${esc(r.name)}</td><td>${hitTag}</td><td><strong>${r.pts}</strong>${bonusNote}</td></tr>`;
     }).join("");
   }
 
@@ -949,7 +959,12 @@ function initApp() {
         $("revealTitle").textContent = `Round ${roundNum} Results`;
         const { roundRows, overallRows } = computeResults(rk);
         const me = roundRows.find((r) => r.pid === playerId);
-        $("myResultBadge").textContent = me && me.dist != null ? `You: ${formatDist(me.dist)} (+${me.pts} pts)` : "No guess";
+        if (me && me.dist != null) {
+          const bonusBit = me.bonus ? " incl. 1 bonus point" : "";
+          $("myResultBadge").textContent = `You: ${formatDist(me.dist)} (+${me.pts} pts${bonusBit})`;
+        } else {
+          $("myResultBadge").textContent = "No guess";
+        }
         drawRevealMap(revealMap, revealLayerGrp, round, roundRows, playerId);
         renderResultsTable($("roundResultsBody"), roundRows, playerId, false);
         renderResultsTable($("overallResultsBody"), overallRows, playerId, true);
