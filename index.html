@@ -164,6 +164,17 @@
       width: 118px;
     }
     .coord-input:focus { outline: none; border-color: var(--accent); }
+    .name-input {
+      width: 100%;
+      margin-top: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .name-input:focus { outline: none; border-color: var(--accent); }
     .setup-ok { color: var(--green); font-weight: 700; font-size: 13px; }
     .setup-warn { color: var(--amber); font-weight: 700; font-size: 13px; }
     .qr-box { background: #fff; padding: 10px; border-radius: 10px; display: inline-block; }
@@ -714,8 +725,9 @@ function initApp() {
     const bounds = [[ans.lat, ans.lng]];
 
     const starIcon = L.divIcon({ className: "", html: '<div class="target-star">★</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
+    const locLabel = round.displayName ? esc(round.displayName) : "Actual Photo Location";
     L.marker([ans.lat, ans.lng], { icon: starIcon, zIndexOffset: 1000 })
-      .bindPopup("<strong>Actual Photo Location</strong>")
+      .bindPopup(`<strong>📍 ${locLabel}</strong><br><span style="font-size:11px;color:var(--muted);">Actual Photo Location</span>`)
       .addTo(layerGrp);
 
     roundRows.forEach((r, idx) => {
@@ -958,9 +970,10 @@ function initApp() {
       } else if (gameState.status === "reveal") {
         $("playerReveal").classList.remove("hidden");
         ensureRevealMap();
+        const nameBit = round.displayName ? ` — ${esc(round.displayName)}` : "";
         $("revealTitle").textContent = round.isTestRound
-          ? `🧪 Test Round ${roundNum} Results (don't count)`
-          : `Round ${roundNum} Results`;
+          ? `🧪 Test Round ${roundNum} Results (don't count)${nameBit}`
+          : `Round ${roundNum} Results${nameBit}`;
         const { roundRows, overallRows } = computeResults(rk);
         const me = roundRows.find((r) => r.pid === playerId);
         if (me && me.dist != null) {
@@ -1299,11 +1312,13 @@ function initApp() {
           const testTag = r.isTestRound
             ? `<span class="setup-ok" style="font-size:12px;">🧪 TEST — points don't count</span>`
             : "";
+          const dispName = r.displayName || "";
           return `
             <div class="round-item" style="${isCurrent ? "border-color:var(--accent);" : ""}">
               <img src="${r.photoData}" alt="thumb" onclick="window.__zoomPhoto(this.src)" style="cursor:zoom-in;" />
               <div style="flex:1; min-width:200px;">
-                <strong>Round ${idx + 1}: ${esc(r.title)}</strong><br/>${gpsTag} ${testTag}
+                <strong>Round ${idx + 1}</strong> — <span style="color:var(--muted); font-size:12px;">${esc(r.title)}</span><br/>${gpsTag} ${testTag}
+                <input id="name_${k}" class="name-input" type="text" maxlength="60" placeholder="Display name shown at reveal (e.g. 'The Boat Ramp')" value="${esc(dispName)}" />
               </div>
               <div class="row" style="gap:5px;">
                 <input id="lat_${k}" class="coord-input" type="text" placeholder="lat" value="${latVal}" />
@@ -1312,6 +1327,7 @@ function initApp() {
                 <button class="btn-ghost btn-sm" onclick="window.__adjPin('${k}')" title="Verify on map">🗺</button>
               </div>
               <div class="row" style="gap:5px;">
+                <button class="btn-ghost btn-sm" onclick="window.__pickPhoto('${k}')" title="Replace photo (keeps location & order)">📷 Photo</button>
                 <button class="btn-ghost btn-sm" onclick="window.__toggleTest('${k}')" title="Test rounds display scores but don't count toward the leaderboard">${r.isTestRound ? "🧪 Test: ON" : "🧪 Test: OFF"}</button>
                 <button class="btn-ghost btn-sm" onclick="window.__jumpRound(${idx})">${isCurrent ? "Selected" : "Select"}</button>
                 <button class="btn-red btn-sm" onclick="window.__delRound('${k}')">✕</button>
@@ -1319,6 +1335,12 @@ function initApp() {
             </div>`;
         }).join("");
       }
+
+      // Attach name-input save handlers after re-render
+      keys.forEach((k) => {
+        const el = $(`name_${k}`);
+        if (el) el.onchange = () => window.__saveName(k);
+      });
 
       window.__zoomPhoto = (src) => openZoomModal(src);
       window.__saveCoords = async (k) => {
@@ -1337,6 +1359,39 @@ function initApp() {
       };
 
       window.__toggleTest = (k) => db.ref(`rounds/${k}/isTestRound`).set(!roundsMap[k].isTestRound);
+      window.__saveName = (k) => {
+        const val = $(`name_${k}`).value.trim();
+        db.ref(`rounds/${k}/displayName`).set(val);
+      };
+      let photoReplaceTargetKey = null;
+      // Hidden file input for replacing a photo in place
+      let replaceInput = $("photoReplaceInput");
+      if (!replaceInput) {
+        replaceInput = document.createElement("input");
+        replaceInput.type = "file";
+        replaceInput.accept = "image/*";
+        replaceInput.id = "photoReplaceInput";
+        replaceInput.style.display = "none";
+        document.body.appendChild(replaceInput);
+      }
+      replaceInput.onchange = async (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f || !photoReplaceTargetKey) return;
+        $("uploadStatus").textContent = "Replacing photo...";
+        try {
+          const photoData = await compressImage(f, 800, 0.7);
+          await db.ref(`rounds/${photoReplaceTargetKey}`).update({ photoData });
+          $("uploadStatus").textContent = "✅ Photo replaced (location & settings kept).";
+        } catch (err) {
+          $("uploadStatus").textContent = "Replace failed: " + err.message;
+        }
+        replaceInput.value = "";
+        photoReplaceTargetKey = null;
+      };
+      window.__pickPhoto = (k) => {
+        photoReplaceTargetKey = k;
+        replaceInput.click();
+      };
       window.__adjPin = (k) => openAdjustModal(k);
       window.__jumpRound = (idx) => jumpToRound(idx);
       window.__delRound = async (k) => {
