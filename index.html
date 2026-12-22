@@ -622,6 +622,8 @@ function initApp() {
       const r = roundsMap[rk];
       if (!r || !r.revealed) return;
       if (typeof r.revealed.lat !== "number" || typeof r.revealed.lng !== "number") return;
+      // Test rounds display scores for that round but never count toward totals
+      if (r.isTestRound) return;
       const scores = calcRoundScores(r, guessesMap[rk] || {});
       Object.keys(scores).forEach((pid) => {
         if (!totals[pid]) totals[pid] = { pid, name: (guessesMap[rk][pid] && guessesMap[rk][pid].name) || "Player", pts: 0, bonusTotal: 0, played: 0 };
@@ -956,14 +958,24 @@ function initApp() {
       } else if (gameState.status === "reveal") {
         $("playerReveal").classList.remove("hidden");
         ensureRevealMap();
-        $("revealTitle").textContent = `Round ${roundNum} Results`;
+        $("revealTitle").textContent = round.isTestRound
+          ? `🧪 Test Round ${roundNum} Results (don't count)`
+          : `Round ${roundNum} Results`;
         const { roundRows, overallRows } = computeResults(rk);
         const me = roundRows.find((r) => r.pid === playerId);
         if (me && me.dist != null) {
           const bonusBit = me.bonus ? " incl. 1 bonus point" : "";
-          $("myResultBadge").textContent = `You: ${formatDist(me.dist)} (+${me.pts} pts${bonusBit})`;
+          const testBit = round.isTestRound ? " — test only, doesn't count" : "";
+          $("myResultBadge").textContent = `You: ${formatDist(me.dist)} (+${me.pts} pts${bonusBit})${testBit}`;
         } else {
-          $("myResultBadge").textContent = "No guess";
+          $("myResultBadge").textContent = round.isTestRound ? "No guess (test round)" : "No guess";
+        }
+        if (round.isTestRound) {
+          const overallHeading = $("overallResultsBody").closest(".card").querySelector("h3");
+          if (overallHeading) overallHeading.textContent = "🏆 Overall Leaderboard (test round not counted)";
+        } else {
+          const overallHeading = $("overallResultsBody").closest(".card").querySelector("h3");
+          if (overallHeading) overallHeading.textContent = "🏆 Overall Leaderboard";
         }
         drawRevealMap(revealMap, revealLayerGrp, round, roundRows, playerId);
         renderResultsTable($("roundResultsBody"), roundRows, playerId, false);
@@ -1284,11 +1296,14 @@ function initApp() {
           const gpsTag = r.hasGps
             ? `<span class="setup-ok" style="font-size:12px;">✅ Location set</span>`
             : `<span class="setup-warn" style="font-size:12px;">⚠ No location yet</span>`;
+          const testTag = r.isTestRound
+            ? `<span class="setup-ok" style="font-size:12px;">🧪 TEST — points don't count</span>`
+            : "";
           return `
             <div class="round-item" style="${isCurrent ? "border-color:var(--accent);" : ""}">
               <img src="${r.photoData}" alt="thumb" onclick="window.__zoomPhoto(this.src)" style="cursor:zoom-in;" />
               <div style="flex:1; min-width:200px;">
-                <strong>Round ${idx + 1}: ${esc(r.title)}</strong><br/>${gpsTag}
+                <strong>Round ${idx + 1}: ${esc(r.title)}</strong><br/>${gpsTag} ${testTag}
               </div>
               <div class="row" style="gap:5px;">
                 <input id="lat_${k}" class="coord-input" type="text" placeholder="lat" value="${latVal}" />
@@ -1297,6 +1312,7 @@ function initApp() {
                 <button class="btn-ghost btn-sm" onclick="window.__adjPin('${k}')" title="Verify on map">🗺</button>
               </div>
               <div class="row" style="gap:5px;">
+                <button class="btn-ghost btn-sm" onclick="window.__toggleTest('${k}')" title="Test rounds display scores but don't count toward the leaderboard">${r.isTestRound ? "🧪 Test: ON" : "🧪 Test: OFF"}</button>
                 <button class="btn-ghost btn-sm" onclick="window.__jumpRound(${idx})">${isCurrent ? "Selected" : "Select"}</button>
                 <button class="btn-red btn-sm" onclick="window.__delRound('${k}')">✕</button>
               </div>
@@ -1320,6 +1336,7 @@ function initApp() {
         });
       };
 
+      window.__toggleTest = (k) => db.ref(`rounds/${k}/isTestRound`).set(!roundsMap[k].isTestRound);
       window.__adjPin = (k) => openAdjustModal(k);
       window.__jumpRound = (idx) => jumpToRound(idx);
       window.__delRound = async (k) => {
@@ -1339,7 +1356,7 @@ function initApp() {
         return;
       }
 
-      $("hostLiveTitle").textContent = `Round ${idx + 1} of ${keys.length} (${gameState.status.toUpperCase()})`;
+      $("hostLiveTitle").textContent = `Round ${idx + 1} of ${keys.length}${round.isTestRound ? " 🧪TEST" : ""} (${gameState.status.toUpperCase()})`;
 
       if (gameState.status === "lobby") {
         $("hostBigScreenWrap").classList.add("hidden");
@@ -1374,5 +1391,6 @@ function initApp() {
 </script>
 </body>
 </html>
+
 
 
