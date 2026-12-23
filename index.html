@@ -484,7 +484,7 @@ const FIREBASE_CONFIG = {
 
 const HOST_PIN = "2026";
 const LAKE_CONJOLA = [-35.269389, 150.497861]; // 35°16'09.8"S 150°29'52.3"E
-const DEFAULT_ZOOM = 15;
+const DEFAULT_ZOOM = 17;
 const ROUND_SECONDS = 60;
 // =====================================================================
 
@@ -888,9 +888,13 @@ function initApp() {
       if (autosaveTimer) clearTimeout(autosaveTimer);
       const sb = $("playerSavedBanner");
       if (sb) sb.classList.add("hidden");
+      // Capture the round key now; if the round changes before the debounce
+      // fires, the save is discarded instead of leaking into the new round.
+      const rkAtSchedule = getSortedRoundKeys()[gameState.activeRoundIndex];
       autosaveTimer = setTimeout(() => {
         autosaveTimer = null;
-        if (draftPin && canPlayerEdit()) submitPlayerGuess(true);
+        const rkNow = getSortedRoundKeys()[gameState.activeRoundIndex];
+        if (draftPin && canPlayerEdit() && rkNow === rkAtSchedule) submitPlayerGuess(true);
       }, 700);
     }
 
@@ -1003,7 +1007,11 @@ function initApp() {
         if (activeRenderedRoundKey !== rk) {
           activeRenderedRoundKey = rk;
           $("playerClueImg").src = round.photoData;
+          // New round: wipe the previous pin AND cancel any pending autosave
+          // so the old guess can't leak into this round.
           draftPin = null;
+          if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null; }
+          $("playerSavedBanner").classList.add("hidden");
           if (draftMarker) { playerMap.removeLayer(draftMarker); draftMarker = null; }
           setTimeout(() => {
             playerMap.invalidateSize({ animate: false });
